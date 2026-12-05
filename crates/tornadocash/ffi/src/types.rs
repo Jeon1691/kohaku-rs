@@ -6,8 +6,6 @@ use std::array::TryFromSliceError;
 use alloy::primitives::{B256, Bytes};
 use kohaku_tornadocash::{Field, Nullifier, Secret};
 
-use crate::TornadoError;
-
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum HexError {
     #[error("Hex must start with 0x")]
@@ -44,34 +42,28 @@ where
     Ok(T::try_from(decode(text)?.as_slice())?)
 }
 
-// Lift errors are `TornadoError`s so that exports returning
-// `Result<_, TornadoError>` report them as `InvalidInput`.
-fn lift<T>(result: Result<T, HexError>) -> uniffi::Result<T> {
-    result.map_err(|error| TornadoError::from(error).into())
-}
-
 uniffi::custom_type!(Bytes, String, {
     remote,
     lower: |value| encode(&value),
-    try_lift: |text| lift(decode(&text).map(Bytes::from)),
+    try_lift: |text| Ok(decode(&text).map(Bytes::from)?),
 });
 
 uniffi::custom_type!(Field, String, {
     remote,
     lower: |value| value.to_string(),
-    try_lift: |text| lift(decode_field(&text)),
+    try_lift: |text| Ok(decode_field(&text)?),
 });
 
 uniffi::custom_type!(Nullifier, String, {
     remote,
     lower: |value| encode(value.as_bytes()),
-    try_lift: |text| lift(decode_bytes31(&text)),
+    try_lift: |text| Ok(decode_bytes31(&text)?),
 });
 
 uniffi::custom_type!(Secret, String, {
     remote,
     lower: |value| encode(value.as_bytes()),
-    try_lift: |text| lift(decode_bytes31(&text)),
+    try_lift: |text| Ok(decode_bytes31(&text)?),
 });
 
 #[cfg(test)]
@@ -79,8 +71,7 @@ mod tests {
     use alloy::primitives::U256;
     use kohaku_tornadocash::{Field, Secret};
 
-    use super::{HexError, decode, decode_bytes31, decode_field, encode, lift};
-    use crate::TornadoError;
+    use super::{HexError, decode, decode_bytes31, decode_field, encode};
 
     #[test]
     fn rejects_hex_without_prefix() {
@@ -127,15 +118,5 @@ mod tests {
             decode_field(&text).unwrap(),
             Field::try_from(U256::from(0xab)).unwrap()
         );
-    }
-
-    #[test]
-    fn lift_errors_downcast_to_invalid_input() {
-        let error = lift::<()>(Err(HexError::MissingPrefix)).unwrap_err();
-
-        assert!(matches!(
-            error.downcast::<TornadoError>(),
-            Ok(TornadoError::InvalidInput { .. })
-        ));
     }
 }
