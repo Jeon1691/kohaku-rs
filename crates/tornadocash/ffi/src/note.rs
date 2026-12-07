@@ -1,7 +1,4 @@
-use std::{
-    fmt,
-    hash::{Hash, Hasher},
-};
+use std::fmt;
 
 use alloy::primitives::Bytes;
 use kohaku_tornadocash::{Field, Note as CoreNote, Nullifier, Secret};
@@ -10,12 +7,12 @@ use rand::{
     rngs::{StdRng, SysRng},
 };
 
-use crate::EntropyError;
+use crate::TornadoError;
 
 /// A tornadocash deposit note.
 ///
 /// See [`kohaku_tornadocash::Note`] for more details.
-#[derive(PartialEq, Eq, uniffi::Object)]
+#[derive(PartialEq, Eq, Hash, uniffi::Object)]
 #[uniffi::export(Debug, Eq, Hash)]
 pub struct Note {
     pub(crate) inner: CoreNote,
@@ -29,7 +26,7 @@ impl Note {
     ///
     /// Returns an error if system entropy is unavailable.
     #[uniffi::constructor]
-    pub fn random() -> Result<Self, EntropyError> {
+    pub fn random() -> Result<Self, TornadoError> {
         let mut rng = StdRng::try_from_rng(&mut SysRng)?;
         Ok(rng.random::<CoreNote>().into())
     }
@@ -83,32 +80,5 @@ impl From<CoreNote> for Note {
 impl fmt::Debug for Note {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.inner.fmt(f)
-    }
-}
-
-// Hashes the nullifier and secret that `Eq` compares.
-impl Hash for Note {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.inner.preimage().hash(state);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::hash::{BuildHasher, RandomState};
-
-    use kohaku_tornadocash::{Nullifier, Secret};
-
-    use super::Note;
-
-    fn note() -> Note {
-        Note::new(Nullifier::new([1; 31]), Secret::new([2; 31]))
-    }
-
-    #[test]
-    fn equal_notes_hash_equally() {
-        let hasher = RandomState::new();
-
-        assert_eq!(hasher.hash_one(note()), hasher.hash_one(note()));
     }
 }

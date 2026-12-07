@@ -1,17 +1,14 @@
-use std::{
-    fmt,
-    hash::{Hash, Hasher},
-};
+use std::fmt;
 
 use alloy::primitives::Bytes;
 use kohaku_tornadocash::{Field, NoteString as CoreNoteString, Nullifier, Secret};
 
-use crate::{NoteError, note::Note};
+use crate::{TornadoError, note::Note};
 
 /// A portable tornadocash deposit note.
 ///
 /// See [`kohaku_tornadocash::NoteString`] for more details.
-#[derive(PartialEq, Eq, uniffi::Object)]
+#[derive(PartialEq, Eq, Hash, uniffi::Object)]
 #[uniffi::export(Debug, Display, Eq, Hash)]
 pub struct NoteString {
     pub(crate) inner: CoreNoteString,
@@ -34,7 +31,7 @@ impl NoteString {
     ///
     /// Returns an error if the core parser rejects the input.
     #[uniffi::constructor]
-    pub fn parse(text: &str) -> Result<Self, NoteError> {
+    pub fn parse(text: &str) -> Result<Self, TornadoError> {
         Ok(Self {
             inner: text.parse()?,
         })
@@ -100,22 +97,5 @@ impl fmt::Display for NoteString {
 impl fmt::Debug for NoteString {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.inner.fmt(f)
-    }
-}
-
-// Hashes the fields that `Eq` compares. Destructured so that a new field
-// fails to compile here.
-impl Hash for NoteString {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        let CoreNoteString {
-            note,
-            symbol,
-            amount,
-            chain_id,
-        } = &self.inner;
-        note.preimage().hash(state);
-        symbol.hash(state);
-        amount.hash(state);
-        chain_id.hash(state);
     }
 }
